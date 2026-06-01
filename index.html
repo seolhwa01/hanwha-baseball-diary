@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>한화이글스 야구일지 ⚾</title>
+<style>
+  :root{ --orange:#FF6600; --orange-d:#cc5200; --black:#1a1a1a; --gray:#f4f4f5; --line:#e4e4e7; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:"맑은 고딕","Malgun Gothic",system-ui,sans-serif; color:var(--black); background:#fff; }
+  header{ background:var(--black); color:#fff; padding:16px 20px; display:flex; align-items:center; gap:10px; }
+  header .logo{ background:var(--orange); color:#fff; font-weight:800; padding:4px 10px; border-radius:8px; }
+  header h1{ font-size:18px; margin:0; }
+  nav{ display:flex; gap:4px; background:var(--black); padding:0 12px 10px; flex-wrap:wrap; }
+  nav button{ border:0; background:#2b2b2b; color:#ddd; padding:8px 14px; border-radius:8px 8px 0 0; cursor:pointer; font-size:14px; }
+  nav button.active{ background:var(--orange); color:#fff; font-weight:700; }
+  main{ max-width:880px; margin:0 auto; padding:20px; }
+  section.page{ display:none; }
+  section.page.active{ display:block; }
+  h2{ color:var(--orange-d); border-bottom:2px solid var(--orange); padding-bottom:6px; }
+  button.primary{ background:var(--orange); color:#fff; border:0; padding:10px 16px; border-radius:8px; cursor:pointer; font-size:14px; }
+  button.ghost{ background:#fff; color:var(--orange-d); border:1px solid var(--orange); padding:8px 12px; border-radius:8px; cursor:pointer; }
+  input,select,textarea{ padding:8px; border:1px solid var(--line); border-radius:6px; font-size:14px; width:100%; }
+  label{ display:block; font-size:13px; color:#555; margin:10px 0 4px; }
+  .card{ border:1px solid var(--line); border-radius:10px; padding:14px; margin:10px 0; }
+  .grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .grid .cell{ min-height:64px; border:1px solid var(--line); border-radius:6px; padding:4px; font-size:12px; }
+  .grid .head{ text-align:center; font-weight:700; background:var(--gray); min-height:auto; }
+  .badge{ display:inline-block; background:var(--orange); color:#fff; border-radius:4px; padding:1px 4px; font-size:11px; }
+  .badge.away{ background:#555; }
+  .stat-num{ font-size:28px; font-weight:800; color:var(--orange-d); }
+</style>
+</head>
+<body>
+  <header>
+    <span class="logo">EAGLES</span>
+    <h1>한화이글스 야구일지 ⚾</h1>
+  </header>
+  <nav id="nav">
+    <button data-tab="home" class="active">🏠 홈</button>
+    <button data-tab="calendar">📅 캘린더</button>
+    <button data-tab="diary">✍️ 관전일지</button>
+    <button data-tab="stats">📊 통계</button>
+    <button data-tab="settings">⚙️ 설정/백업</button>
+  </nav>
+  <main>
+    <section id="home" class="page active"><h2>🏠 홈</h2><div id="home-body"></div></section>
+    <section id="calendar" class="page"><h2>📅 캘린더</h2><div id="cal-controls"></div><div id="cal-body"></div><div id="cal-detail"></div></section>
+    <section id="diary" class="page"><h2>✍️ 관전일지</h2><div id="diary-form"></div><div id="diary-list"></div></section>
+    <section id="stats" class="page"><h2>📊 통계</h2><div id="stats-body"></div></section>
+    <section id="settings" class="page"><h2>⚙️ 설정/백업</h2><div id="settings-body"></div></section>
+  </main>
+<script>
+/* ===== HTML 이스케이프 헬퍼 ===== */
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+/* ===== Task 2: 시드 데이터 ===== */
+const SEED_GAMES = [
+  // 6월
+  {date:"2026-06-02",time:"18:30",opp:"두산",home:false,stadium:"잠실"},
+  {date:"2026-06-03",time:"18:30",opp:"두산",home:false,stadium:"잠실"},
+  {date:"2026-06-04",time:"18:30",opp:"두산",home:false,stadium:"잠실"},
+  {date:"2026-06-05",time:"18:30",opp:"롯데",home:false,stadium:"사직"},
+  {date:"2026-06-06",time:"17:00",opp:"롯데",home:false,stadium:"사직"},
+  {date:"2026-06-07",time:"14:00",opp:"롯데",home:false,stadium:"사직"},
+  {date:"2026-06-09",time:"18:30",opp:"KIA",home:true,stadium:"대전"},
+  {date:"2026-06-10",time:"18:30",opp:"KIA",home:true,stadium:"대전"},
+  {date:"2026-06-11",time:"18:30",opp:"KIA",home:true,stadium:"대전"},
+  {date:"2026-06-12",time:"18:30",opp:"키움",home:false,stadium:"고척"},
+  {date:"2026-06-13",time:"17:00",opp:"키움",home:false,stadium:"고척"},
+  {date:"2026-06-14",time:"14:00",opp:"키움",home:false,stadium:"고척"},
+  {date:"2026-06-16",time:"18:30",opp:"NC",home:false,stadium:"창원"},
+  {date:"2026-06-17",time:"18:30",opp:"NC",home:false,stadium:"창원"},
+  {date:"2026-06-18",time:"18:30",opp:"NC",home:false,stadium:"창원"},
+  {date:"2026-06-19",time:"18:30",opp:"삼성",home:true,stadium:"대전"},
+  {date:"2026-06-20",time:"17:00",opp:"삼성",home:true,stadium:"대전"},
+  {date:"2026-06-21",time:"14:00",opp:"삼성",home:true,stadium:"대전"},
+  {date:"2026-06-23",time:"18:30",opp:"두산",home:true,stadium:"대전"},
+  {date:"2026-06-24",time:"18:30",opp:"두산",home:true,stadium:"대전"},
+  {date:"2026-06-25",time:"18:30",opp:"두산",home:true,stadium:"대전"},
+  {date:"2026-06-26",time:"18:30",opp:"SSG",home:false,stadium:"인천"},
+  {date:"2026-06-27",time:"17:00",opp:"SSG",home:false,stadium:"인천"},
+  {date:"2026-06-28",time:"14:00",opp:"SSG",home:false,stadium:"인천"},
+  // 6월 말 ~ 7월
+  {date:"2026-06-30",time:"18:30",opp:"KT",home:true,stadium:"대전"},
+  {date:"2026-07-01",time:"18:30",opp:"KT",home:true,stadium:"대전"},
+  {date:"2026-07-02",time:"18:30",opp:"KT",home:true,stadium:"대전"},
+  {date:"2026-07-03",time:"18:30",opp:"LG",home:false,stadium:"잠실"},
+  {date:"2026-07-04",time:"17:00",opp:"LG",home:false,stadium:"잠실"},
+  {date:"2026-07-05",time:"14:00",opp:"LG",home:false,stadium:"잠실"},
+  {date:"2026-07-07",time:"18:30",opp:"NC",home:true,stadium:"대전"},
+  {date:"2026-07-08",time:"18:30",opp:"NC",home:true,stadium:"대전"},
+  {date:"2026-07-09",time:"18:30",opp:"NC",home:true,stadium:"대전"},
+  {date:"2026-07-16",time:"18:30",opp:"키움",home:true,stadium:"대전"},
+  {date:"2026-07-17",time:"18:30",opp:"키움",home:true,stadium:"대전"},
+  {date:"2026-07-18",time:"17:00",opp:"키움",home:true,stadium:"대전"},
+  {date:"2026-07-19",time:"14:00",opp:"키움",home:true,stadium:"대전"},
+  {date:"2026-07-21",time:"18:30",opp:"KIA",home:false,stadium:"광주"},
+  {date:"2026-07-22",time:"18:30",opp:"KIA",home:false,stadium:"광주"},
+  {date:"2026-07-23",time:"18:30",opp:"KIA",home:false,stadium:"광주"},
+  {date:"2026-07-24",time:"18:30",opp:"LG",home:true,stadium:"대전"},
+  {date:"2026-07-25",time:"17:00",opp:"LG",home:true,stadium:"대전"},
+  {date:"2026-07-26",time:"14:00",opp:"LG",home:true,stadium:"대전"},
+  {date:"2026-07-28",time:"18:30",opp:"롯데",home:true,stadium:"대전"},
+  {date:"2026-07-29",time:"18:30",opp:"롯데",home:true,stadium:"대전"},
+  {date:"2026-07-30",time:"18:30",opp:"롯데",home:true,stadium:"대전"},
+];
+
+/* ===== Task 3: store ===== */
+const KEY_GAMES='hanwha_games', KEY_DIARIES='hanwha_diaries';
+function load(key,fallback){ try{ return JSON.parse(localStorage.getItem(key)) ?? fallback; }catch(e){ return fallback; } }
+function save(key,val){ localStorage.setItem(key, JSON.stringify(val)); }
+function getGames(){ return load(KEY_GAMES, []).slice().sort((a,b)=> a.date.localeCompare(b.date)); }
+function setGames(arr){ save(KEY_GAMES, arr); }
+function getDiaries(){ return load(KEY_DIARIES, []).slice().sort((a,b)=> b.date.localeCompare(a.date)); }
+function setDiaries(arr){ save(KEY_DIARIES, arr); }
+function initStore(){
+  if(localStorage.getItem(KEY_GAMES)===null) setGames(SEED_GAMES);
+  if(localStorage.getItem(KEY_DIARIES)===null) setDiaries([]);
+}
+function uid(){ return 'd'+Date.now()+Math.floor(Math.random()*1000); }
+
+/* ===== Task 1: 탭 라우팅 ===== */
+const tabs = document.querySelectorAll('#nav button');
+const pages = document.querySelectorAll('section.page');
+function showTab(name){
+  tabs.forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+  pages.forEach(p=>p.classList.toggle('active', p.id===name));
+  if(name==='home') renderHome?.();
+  if(name==='calendar') renderCalendar?.();
+  if(name==='diary') renderDiary?.();
+  if(name==='stats') renderStats?.();
+  if(name==='settings') renderSettings?.();
+}
+tabs.forEach(b=> b.addEventListener('click', ()=> showTab(b.dataset.tab)));
+
+/* ===== Task 4: 홈 화면 ===== */
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function nextGame(){ const t=todayStr(); return getGames().find(g=> g.date>=t) || null; }
+function diffDays(a,b){ return Math.round((new Date(b)-new Date(a))/86400000); }
+const CHEERS = ["최강 한화! 나는 행복합니다~ 한화이기리라!","승리한화! 오늘도 이긴다!","불꽃처럼 타올라라 이글스!"];
+function renderHome(){
+  const g=nextGame(); const t=todayStr();
+  const dd = g ? diffDays(t, g.date) : null;
+  const ds = getDiaries();
+  const watched = ds.filter(d=>d.place==='직관');
+  const decided = watched.filter(d=>d.scoreHanwha!==''&&d.scoreOpp!=='');
+  const wins = decided.filter(d=> Number(d.scoreHanwha) > Number(d.scoreOpp)).length;
+  const rate = decided.length ? Math.round(wins/decided.length*100) : 0;
+  document.getElementById('home-body').innerHTML = `
+    <div class="card" style="background:var(--black);color:#fff;">
+      <div style="font-size:15px;">${CHEERS[0]}</div>
+    </div>
+    <div class="card">
+      ${ g ? `<div style="font-size:14px;color:#666;">다음 경기</div>
+        <div class="stat-num">${dd===0?'오늘!':'D-'+dd}</div>
+        <div>${g.date} ${g.time} · vs ${g.opp} · <span class="badge ${g.home?'':'away'}">${g.home?'홈':'원정'}</span> · ${g.stadium}</div>`
+      : '<div>등록된 다음 경기가 없습니다. 설정에서 일정을 추가하세요.</div>' }
+    </div>
+    <div class="card">
+      <b>내 직관 요약</b><br/>
+      직관 ${watched.length}회 · 승률 ${rate}% · 전체 기록 ${ds.length}건
+    </div>
+    <div class="card"><b>응원 문구</b><ul>${CHEERS.map(c=>`<li>${c}</li>`).join('')}</ul></div>`;
+}
+
+/* ===== Task 5: 캘린더 화면 ===== */
+let calYM = null; // 'YYYY-MM'
+function ymOfToday(){ return todayStr().slice(0,7); }
+function shiftMonth(ym, delta){
+  let [y,m]=ym.split('-').map(Number); m+=delta;
+  if(m<1){m=12;y--;} if(m>12){m=1;y++;}
+  return y+'-'+String(m).padStart(2,'0');
+}
+function renderCalendar(){
+  if(!calYM) calYM = ymOfToday();
+  const [y,m]=calYM.split('-').map(Number);
+  const first=new Date(y,m-1,1); const startDow=first.getDay();
+  const days=new Date(y,m,0).getDate();
+  const games=getGames(); const diaries=getDiaries(); const diaryDates=new Set(diaries.map(d=>d.date));
+  document.getElementById('cal-controls').innerHTML =
+    `<button class="ghost" id="prevM">◀</button> <b>${y}년 ${m}월</b> <button class="ghost" id="nextM">▶</button>`;
+  const heads=['일','월','화','수','목','금','토'].map(h=>`<div class="cell head">${h}</div>`).join('');
+  let cells='';
+  for(let i=0;i<startDow;i++) cells+='<div class="cell"></div>';
+  for(let d=1; d<=days; d++){
+    const ds=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const g=games.find(x=>x.date===ds);
+    const hasDiary=diaryDates.has(ds);
+    const mark = g ? `<div class="badge ${g.home?'':'away'}">${g.opp}${g.home?'(홈)':'(원정)'}</div>` : '';
+    const watched = hasDiary ? ' ⚾' : '';
+    const clickable = (g||hasDiary) ? `data-caldate="${ds}" style="cursor:pointer;"` : '';
+    cells+=`<div class="cell" ${clickable}><b>${d}${watched}</b><br/>${mark}</div>`;
+  }
+  document.getElementById('cal-body').innerHTML = `<div class="grid">${heads}${cells}</div>`;
+  document.getElementById('cal-detail').innerHTML = '';
+  document.getElementById('prevM').onclick=()=>{ calYM=shiftMonth(calYM,-1); renderCalendar(); };
+  document.getElementById('nextM').onclick=()=>{ calYM=shiftMonth(calYM,1); renderCalendar(); };
+  document.querySelectorAll('[data-caldate]').forEach(cell=>{
+    cell.addEventListener('click', ()=>{
+      const ds=cell.dataset.caldate;
+      const g=games.find(x=>x.date===ds);
+      const diary=diaries.find(x=>x.date===ds);
+      let html='';
+      if(g){
+        html+=`<div><b>경기 정보</b> · ${g.date} ${g.time}<br/>vs ${g.opp} · <span class="badge ${g.home?'':'away'}">${g.home?'홈':'원정'}</span> · ${g.stadium}</div>`;
+      }
+      if(diary){
+        const scoreStr = diary.scoreHanwha!==''
+          ? `한화 ${diary.scoreHanwha} : ${diary.scoreOpp} ${Number(diary.scoreHanwha)>Number(diary.scoreOpp)?'승':Number(diary.scoreHanwha)<Number(diary.scoreOpp)?'패':'무'}`
+          : '(점수 미입력)';
+        html+=`<hr style="margin:8px 0;border:none;border-top:1px solid var(--line);">`;
+        html+=`<div><b>내 관전 기록</b> (${diary.place})<br/>${scoreStr}`;
+        if(diary.mvp) html+=` · MVP ${esc(diary.mvp)}`;
+        if(diary.memo) html+=`<div style="color:#555;margin-top:4px;">${esc(diary.memo)}</div>`;
+        html+=`</div>`;
+      }
+      if(!html) html='<div style="color:#888;">이 날은 경기/기록이 없습니다.</div>';
+      document.getElementById('cal-detail').innerHTML=`<div class="card" style="margin-top:10px;border-left:3px solid var(--orange);">${html}</div>`;
+    });
+  });
+}
+
+/* ===== Task 6: 관전일지 ===== */
+const TEAMS=["두산","롯데","KIA","키움","NC","삼성","SSG","KT","LG"];
+let editingId=null;
+function readPhoto(file){ return new Promise(res=>{ if(!file){res('');return;} const r=new FileReader(); r.onload=()=>res(r.result); r.readAsDataURL(file); }); }
+function renderDiary(){
+  const editing = editingId ? getDiaries().find(d=>d.id===editingId) : null;
+  const e = editing || {date:todayStr(),opp:'두산',place:'직관',scoreHanwha:'',scoreOpp:'',mvp:'',memo:''};
+  document.getElementById('diary-form').innerHTML = `
+    <div class="card">
+      <b>${editing?'기록 수정':'새 관전 기록'}</b>
+      <label>날짜</label><input type="date" id="f-date" value="${e.date}">
+      <label>상대팀</label><select id="f-opp">${TEAMS.map(t=>`<option ${t===e.opp?'selected':''}>${t}</option>`).join('')}</select>
+      <label>관전 방식</label><select id="f-place"><option ${e.place==='직관'?'selected':''}>직관</option><option ${e.place==='중계'?'selected':''}>중계</option></select>
+      <label>점수 (한화 : 상대)</label>
+      <div style="display:flex;gap:8px;"><input id="f-sh" type="number" placeholder="한화" value="${e.scoreHanwha}"><input id="f-so" type="number" placeholder="상대" value="${e.scoreOpp}"></div>
+      <label>MVP</label><input id="f-mvp" value="${e.mvp||''}">
+      <label>한줄 소감</label><textarea id="f-memo">${e.memo||''}</textarea>
+      <label>사진 (1장)</label><input id="f-photo" type="file" accept="image/*">
+      <div style="margin-top:10px;"><button class="primary" id="f-save">${editing?'수정 저장':'기록 추가'}</button>
+      ${editing?'<button class="ghost" id="f-cancel">취소</button>':''}</div>
+    </div>`;
+  document.getElementById('f-save').onclick=async ()=>{
+    const photoFile=document.getElementById('f-photo').files[0];
+    const photo = photoFile ? await readPhoto(photoFile) : (editing? editing.photo : '');
+    const rec={ id: editing? editing.id : uid(),
+      date:document.getElementById('f-date').value, opp:document.getElementById('f-opp').value,
+      place:document.getElementById('f-place').value, scoreHanwha:document.getElementById('f-sh').value,
+      scoreOpp:document.getElementById('f-so').value, mvp:document.getElementById('f-mvp').value,
+      memo:document.getElementById('f-memo').value, photo };
+    let arr=getDiaries().filter(d=>d.id!==rec.id); arr.push(rec); setDiaries(arr);
+    editingId=null; renderDiary();
+  };
+  if(editing) document.getElementById('f-cancel').onclick=()=>{ editingId=null; renderDiary(); };
+
+  const list=getDiaries();
+  document.getElementById('diary-list').innerHTML = list.length? list.map(d=>`
+    <div class="card">
+      <b>${d.date}</b> vs ${d.opp} <span class="badge ${d.place==='직관'?'':'away'}">${d.place}</span>
+      ${d.scoreHanwha!==''?` · 한화 ${d.scoreHanwha}:${d.scoreOpp} ${Number(d.scoreHanwha)>Number(d.scoreOpp)?'승':(Number(d.scoreHanwha)<Number(d.scoreOpp)?'패':'무')}`:''}
+      ${d.mvp?` · MVP ${esc(d.mvp)}`:''}
+      <div style="color:#555;margin:6px 0;">${esc(d.memo)}</div>
+      ${d.photo?`<img src="${d.photo}" style="max-width:200px;border-radius:8px;">`:''}
+      <div style="margin-top:8px;"><button class="ghost" data-edit="${d.id}">수정</button>
+      <button class="ghost" data-card="${d.id}">카드 이미지 저장</button>
+      <button class="ghost" data-del="${d.id}">삭제</button></div>
+    </div>`).join('') : '<div class="card">아직 기록이 없습니다. 위에서 첫 기록을 추가해보세요!</div>';
+  document.querySelectorAll('[data-edit]').forEach(b=> b.onclick=()=>{ editingId=b.dataset.edit; renderDiary(); window.scrollTo(0,0); });
+  document.querySelectorAll('[data-del]').forEach(b=> b.onclick=()=>{ if(confirm('이 기록을 삭제할까요?')){ setDiaries(getDiaries().filter(d=>d.id!==b.dataset.del)); renderDiary(); } });
+  document.querySelectorAll('[data-card]').forEach(b=> b.onclick=()=> exportCard(getDiaries().find(d=>d.id===b.dataset.card)));
+}
+
+/* ===== Task 7: 카드 이미지 저장 ===== */
+function exportCard(d){
+  if(!d) return;
+  const W=600,H=340; const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const x=c.getContext('2d');
+  x.fillStyle='#1a1a1a'; x.fillRect(0,0,W,H);
+  x.fillStyle='#FF6600'; x.fillRect(0,0,W,70);
+  x.fillStyle='#fff'; x.font='bold 28px "맑은 고딕",sans-serif'; x.fillText(d.place==='직관'?'한화이글스 직관 기록 ⚾':'한화이글스 관전 기록 ⚾',24,46);
+  x.font='20px "맑은 고딕",sans-serif';
+  const res = d.scoreHanwha!=='' ? (Number(d.scoreHanwha)>Number(d.scoreOpp)?'승리!':(Number(d.scoreHanwha)<Number(d.scoreOpp)?'패배':'무승부')) : '';
+  const lines=[
+    `${d.date}  (${d.place})`,
+    `한화 vs ${d.opp}`,
+    d.scoreHanwha!=='' ? `${d.scoreHanwha} : ${d.scoreOpp}   ${res}` : '',
+    d.mvp ? `오늘의 MVP: ${d.mvp}` : '',
+    d.memo || ''
+  ].filter(Boolean);
+  lines.forEach((ln,i)=> x.fillText(ln, 24, 120 + i*40));
+  const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download=`한화직관_${d.date}.png`; a.click();
+}
+
+/* ===== Task 8: 통계 화면 ===== */
+function renderStats(){
+  const ds=getDiaries();
+  const watched=ds.filter(d=>d.place==='직관');
+  const decided=watched.filter(d=>d.scoreHanwha!==''&&d.scoreOpp!=='');
+  const wins=decided.filter(d=>Number(d.scoreHanwha)>Number(d.scoreOpp)).length;
+  const rate=decided.length?Math.round(wins/decided.length*100):0;
+  // 구장 정보는 일지에 없으니 경기일정과 매칭해 추정
+  const games=getGames();
+  const visited=[...new Set(watched.map(d=>{ const g=games.find(x=>x.date===d.date); return g?g.stadium:null; }).filter(Boolean))];
+  const byOpp={}; decided.forEach(d=>{ byOpp[d.opp]=byOpp[d.opp]||{w:0,l:0,t:0}; const r=Number(d.scoreHanwha)-Number(d.scoreOpp); byOpp[d.opp][r>0?'w':r<0?'l':'t']++; });
+  const mvpCount={}; ds.forEach(d=>{ if(d.mvp){ mvpCount[d.mvp]=(mvpCount[d.mvp]||0)+1; } });
+  const topMvp=Object.entries(mvpCount).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('stats-body').innerHTML=`
+    <div class="card"><div>직관 승률</div><div class="stat-num">${rate}%</div><div>${wins}승 / 직관 ${watched.length}회 (승부 가려진 ${decided.length}경기 기준)</div></div>
+    <div class="card"><div>관전 횟수</div>직관 ${watched.length}회 · 중계 ${ds.length-watched.length}회 · 합계 ${ds.length}건</div>
+    <div class="card"><b>가본 구장</b><br/>${visited.length?visited.join(', '):'기록 없음'}</div>
+    <div class="card"><b>상대팀별 전적(승-무-패)</b><br/>${Object.keys(byOpp).length?Object.entries(byOpp).map(([t,r])=>`${t} ${r.w}-${r.t}-${r.l}`).join('<br/>'):'기록 없음'}</div>
+    <div class="card"><b>최다 MVP</b><br/>${topMvp?`${topMvp[0]} (${topMvp[1]}회)`:'기록 없음'}</div>`;
+}
+
+/* ===== Task 9: 설정/백업 ===== */
+function renderSettings(editingGame){
+  const games=getGames();
+  const eg=editingGame||null; // 수정 중인 경기 객체
+  document.getElementById('settings-body').innerHTML=`
+    <div class="card">
+      <b id="s-form-title">${eg?'✏️ 경기 일정 수정 중':'경기 일정 추가'}</b>
+      ${eg?`<div style="color:var(--orange-d);font-size:13px;margin-bottom:4px;">${eg.date} vs ${eg.opp} 일정을 수정합니다. 아래 내용 변경 후 "저장" 버튼을 누르세요.</div>`:''}
+      <label>날짜</label><input type="date" id="s-date" value="${eg?eg.date:''}">
+      <label>시간</label><input id="s-time" value="${eg?eg.time:'18:30'}">
+      <label>상대팀</label><select id="s-opp">${TEAMS.map(t=>`<option ${eg&&t===eg.opp?'selected':''}>${t}</option>`).join('')}</select>
+      <label>홈/원정</label><select id="s-home"><option value="true" ${eg&&eg.home?'selected':''}>홈</option><option value="false" ${eg&&!eg.home?'selected':''}>원정</option></select>
+      <label>경기장</label><input id="s-stadium" value="${eg?eg.stadium:'대전'}">
+      <div style="margin-top:8px;display:flex;gap:8px;">
+        <button class="primary" id="s-add">${eg?'수정 저장':'일정 추가'}</button>
+        ${eg?'<button class="ghost" id="s-cancel">취소</button>':''}
+      </div>
+    </div>
+    <div class="card">
+      <b>백업 / 복원</b><br/>
+      <p style="color:#555;font-size:13px;">모든 기록과 일정을 파일 하나로 저장하거나, 그 파일로 되돌릴 수 있어요.</p>
+      <button class="primary" id="s-backup">백업 파일 내보내기(.json)</button>
+      <label>복원할 파일 선택</label><input type="file" id="s-restore" accept="application/json">
+    </div>
+    <div class="card">
+      <b>등록된 일정 (${games.length}경기)</b>
+      <div style="max-height:240px;overflow:auto;font-size:13px;">
+      ${games.map(g=>`<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:4px 0;">
+        <span>${g.date} ${g.time} vs ${g.opp} (${g.home?'홈':'원정'}/${g.stadium})</span>
+        <span style="display:flex;gap:4px;">
+          <button class="ghost" data-gedit="${g.date}">수정</button>
+          <button class="ghost" data-gdel="${g.date}">삭제</button>
+        </span></div>`).join('')}
+      </div>
+    </div>`;
+  document.getElementById('s-add').onclick=()=>{
+    const date=document.getElementById('s-date').value; if(!date){ alert('날짜를 입력하세요'); return; }
+    const g={date, time:document.getElementById('s-time').value, opp:document.getElementById('s-opp').value,
+      home:document.getElementById('s-home').value==='true', stadium:document.getElementById('s-stadium').value};
+    setGames(getGames().filter(x=>x.date!==date).concat(g)); renderSettings();
+  };
+  if(eg) document.getElementById('s-cancel').onclick=()=>renderSettings();
+  document.querySelectorAll('[data-gdel]').forEach(b=> b.onclick=()=>{ setGames(getGames().filter(g=>g.date!==b.dataset.gdel)); renderSettings(); });
+  document.querySelectorAll('[data-gedit]').forEach(b=> b.onclick=()=>{
+    const g=getGames().find(x=>x.date===b.dataset.gedit);
+    if(g){ renderSettings(g); window.scrollTo(0,0); }
+  });
+  document.getElementById('s-backup').onclick=()=>{
+    const data={games:getGames(), diaries:getDiaries(), exportedAt:todayStr()};
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`한화야구일지_백업_${todayStr()}.json`; a.click();
+  };
+  document.getElementById('s-restore').onchange=(ev)=>{
+    const f=ev.target.files[0]; if(!f) return; const r=new FileReader();
+    r.onload=()=>{ try{ const d=JSON.parse(r.result);
+      if(!d.games && !d.diaries){ alert('올바른 백업 파일이 아닙니다.'); return; }
+      if(d.games) setGames(d.games); if(d.diaries) setDiaries(d.diaries);
+      alert('복원 완료!'); renderSettings(); }catch(e){ alert('파일을 읽을 수 없습니다.'); } };
+    r.readAsText(f);
+  };
+}
+
+/* ===== 초기화 ===== */
+window.addEventListener('DOMContentLoaded', ()=>{ initStore?.(); showTab('home'); });
+</script>
+</body>
+</html>
