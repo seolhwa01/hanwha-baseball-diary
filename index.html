@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>한화이글스 야구일지 ⚾</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E" />
 <style>
   :root{ --orange:#FF6600; --orange-d:#cc5200; --black:#1a1a1a; --gray:#f4f4f5; --line:#e4e4e7; }
   *{ box-sizing:border-box; }
@@ -53,6 +54,10 @@
 <script>
 /* ===== HTML 이스케이프 헬퍼 ===== */
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/* ===== 승부 판정 헬퍼 (점수 양쪽 모두 입력된 경우에만 유효) ===== */
+function isDecided(d){ return d && d.scoreHanwha!=='' && d.scoreHanwha!=null && d.scoreOpp!=='' && d.scoreOpp!=null; }
+function outcome(d){ const a=Number(d.scoreHanwha), b=Number(d.scoreOpp); return a>b?'승':a<b?'패':'무'; }
+function truncate(s, n){ s=String(s==null?'':s); return s.length>n ? s.slice(0,n)+'…' : s; }
 
 /* ===== Task 2: 시드 데이터 ===== */
 const SEED_GAMES = [
@@ -255,8 +260,8 @@ function renderCalendar(){
         html+=`<div><b>경기 정보</b> · ${g.date} ${g.time}<br/>vs ${g.opp} · <span class="badge ${g.home?'':'away'}">${g.home?'홈':'원정'}</span> · ${g.stadium}</div>`;
       }
       if(diary){
-        const scoreStr = diary.scoreHanwha!==''
-          ? `한화 ${diary.scoreHanwha} : ${diary.scoreOpp} ${Number(diary.scoreHanwha)>Number(diary.scoreOpp)?'승':Number(diary.scoreHanwha)<Number(diary.scoreOpp)?'패':'무'}`
+        const scoreStr = isDecided(diary)
+          ? `한화 ${esc(diary.scoreHanwha)} : ${esc(diary.scoreOpp)} ${outcome(diary)}`
           : '(점수 미입력)';
         html+=`<hr style="margin:8px 0;border:none;border-top:1px solid var(--line);">`;
         html+=`<div><b>내 관전 기록</b> (${diary.place})<br/>${scoreStr}`;
@@ -307,8 +312,8 @@ function renderDiary(){
   const list=getDiaries();
   document.getElementById('diary-list').innerHTML = list.length? list.map(d=>`
     <div class="card">
-      <b>${d.date}</b> vs ${d.opp} <span class="badge ${d.place==='직관'?'':'away'}">${d.place}</span>
-      ${d.scoreHanwha!==''?` · 한화 ${d.scoreHanwha}:${d.scoreOpp} ${Number(d.scoreHanwha)>Number(d.scoreOpp)?'승':(Number(d.scoreHanwha)<Number(d.scoreOpp)?'패':'무')}`:''}
+      <b>${d.date}</b> vs ${esc(d.opp)} <span class="badge ${d.place==='직관'?'':'away'}">${esc(d.place)}</span>
+      ${isDecided(d)?` · 한화 ${esc(d.scoreHanwha)}:${esc(d.scoreOpp)} ${outcome(d)}`:''}
       ${d.mvp?` · MVP ${esc(d.mvp)}`:''}
       <div style="color:#555;margin:6px 0;">${esc(d.memo)}</div>
       ${d.photo?`<img src="${d.photo}" style="max-width:200px;border-radius:8px;">`:''}
@@ -330,13 +335,13 @@ function exportCard(d){
   x.fillStyle='#FF6600'; x.fillRect(0,0,W,70);
   x.fillStyle='#fff'; x.font='bold 28px "맑은 고딕",sans-serif'; x.fillText(d.place==='직관'?'한화이글스 직관 기록 ⚾':'한화이글스 관전 기록 ⚾',24,46);
   x.font='20px "맑은 고딕",sans-serif';
-  const res = d.scoreHanwha!=='' ? (Number(d.scoreHanwha)>Number(d.scoreOpp)?'승리!':(Number(d.scoreHanwha)<Number(d.scoreOpp)?'패배':'무승부')) : '';
+  const res = isDecided(d) ? ({승:'승리!',패:'패배',무:'무승부'})[outcome(d)] : '';
   const lines=[
     `${d.date}  (${d.place})`,
-    `한화 vs ${d.opp}`,
-    d.scoreHanwha!=='' ? `${d.scoreHanwha} : ${d.scoreOpp}   ${res}` : '',
-    d.mvp ? `오늘의 MVP: ${d.mvp}` : '',
-    d.memo || ''
+    `한화 vs ${truncate(d.opp,22)}`,
+    isDecided(d) ? `${d.scoreHanwha} : ${d.scoreOpp}   ${res}` : '',
+    d.mvp ? `오늘의 MVP: ${truncate(d.mvp,18)}` : '',
+    truncate(d.memo, 24)
   ].filter(Boolean);
   lines.forEach((ln,i)=> x.fillText(ln, 24, 120 + i*40));
   const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download=`한화직관_${d.date}.png`; a.click();
@@ -402,7 +407,10 @@ function renderSettings(editingGame){
     const date=document.getElementById('s-date').value; if(!date){ alert('날짜를 입력하세요'); return; }
     const g={date, time:document.getElementById('s-time').value, opp:document.getElementById('s-opp').value,
       home:document.getElementById('s-home').value==='true', stadium:document.getElementById('s-stadium').value};
-    setGames(getGames().filter(x=>x.date!==date).concat(g)); renderSettings();
+    // 같은 날짜 기존 항목은 덮어쓰기. 수정 모드에서 날짜를 바꿨다면 원래 날짜 항목도 제거(중복 방지).
+    let arr=getGames().filter(x=>x.date!==date);
+    if(eg && eg.date!==date) arr=arr.filter(x=>x.date!==eg.date);
+    setGames(arr.concat(g)); renderSettings();
   };
   if(eg) document.getElementById('s-cancel').onclick=()=>renderSettings();
   document.querySelectorAll('[data-gdel]').forEach(b=> b.onclick=()=>{ setGames(getGames().filter(g=>g.date!==b.dataset.gdel)); renderSettings(); });
@@ -419,6 +427,7 @@ function renderSettings(editingGame){
     const f=ev.target.files[0]; if(!f) return; const r=new FileReader();
     r.onload=()=>{ try{ const d=JSON.parse(r.result);
       if(!d.games && !d.diaries){ alert('올바른 백업 파일이 아닙니다.'); return; }
+      if((d.games && !Array.isArray(d.games)) || (d.diaries && !Array.isArray(d.diaries))){ alert('백업 파일 형식이 올바르지 않습니다.'); return; }
       if(d.games) setGames(d.games); if(d.diaries) setDiaries(d.diaries);
       alert('복원 완료!'); renderSettings(); }catch(e){ alert('파일을 읽을 수 없습니다.'); } };
     r.readAsText(f);
