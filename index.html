@@ -138,7 +138,7 @@ tabs.forEach(b=> b.addEventListener('click', ()=> showTab(b.dataset.tab)));
 function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function nextGame(){ const t=todayStr(); return getGames().find(g=> g.date>=t) || null; }
 function diffDays(a,b){ return Math.round((new Date(b)-new Date(a))/86400000); }
-const CHEERS = ["최강 한화! 나는 행복합니다~ 한화이기리라!","승리한화! 오늘도 이긴다!","불꽃처럼 타올라라 이글스!"];
+function upcomingGames(n){ const t=todayStr(); return getGames().filter(g=> g.date>=t).slice(0, n); }
 function renderHome(){
   const g=nextGame(); const t=todayStr();
   const dd = g ? diffDays(t, g.date) : null;
@@ -147,10 +147,8 @@ function renderHome(){
   const decided = watched.filter(d=>d.scoreHanwha!==''&&d.scoreOpp!=='');
   const wins = decided.filter(d=> Number(d.scoreHanwha) > Number(d.scoreOpp)).length;
   const rate = decided.length ? Math.round(wins/decided.length*100) : 0;
+  const upcoming = upcomingGames(8);
   document.getElementById('home-body').innerHTML = `
-    <div class="card" style="background:var(--black);color:#fff;">
-      <div style="font-size:15px;">${CHEERS[0]}</div>
-    </div>
     <div class="card">
       ${ g ? `<div style="font-size:14px;color:#666;">다음 경기</div>
         <div class="stat-num">${dd===0?'오늘!':'D-'+dd}</div>
@@ -158,10 +156,19 @@ function renderHome(){
       : '<div>등록된 다음 경기가 없습니다. 설정에서 일정을 추가하세요.</div>' }
     </div>
     <div class="card">
+      <b>다가오는 경기 일정</b>
+      ${ upcoming.length ? `<div style="margin-top:8px;">${upcoming.map(x=>`
+        <div style="display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0;font-size:14px;">
+          <span style="color:#666;min-width:122px;">${x.date} ${x.time}</span>
+          <span style="flex:1;">vs ${x.opp} · ${x.stadium}</span>
+          <span class="badge ${x.home?'':'away'}">${x.home?'홈':'원정'}</span>
+        </div>`).join('')}</div>`
+      : '<div style="margin-top:8px;color:#666;">예정된 경기가 없습니다.</div>' }
+    </div>
+    <div class="card">
       <b>내 직관 요약</b><br/>
       직관 ${watched.length}회 · 승률 ${rate}% · 전체 기록 ${ds.length}건
-    </div>
-    <div class="card"><b>응원 문구</b><ul>${CHEERS.map(c=>`<li>${c}</li>`).join('')}</ul></div>`;
+    </div>`;
 }
 
 /* ===== Task 5: 캘린더 화면 ===== */

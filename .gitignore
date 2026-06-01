@@ -12,3 +12,5 @@ Thumbs.db
 # 브라우저 자동점검 임시 산출물
 .playwright-mcp/
 *.tmp
+
+.vercel
